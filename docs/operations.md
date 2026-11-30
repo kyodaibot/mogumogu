@@ -349,7 +349,7 @@ read -rs DEMO_PASSWORD && export DEMO_PASSWORD   # 密码不会显示，也不�
 node scripts/seed-demo.mjs                        # 默认作用于线上；SEED_URL=http://localhost:8000 可用于本地
 ```
 
-日期按运行当天计算。重新执行时，会先删除这段时间内的记录再重新写入，所以数据变旧或被访客改乱时，再执行一次即可。演示账号的密码是公开的，所以始终保持 Normal 等级（6.10）。个人和全站额度见 [API 约定 §9.2](api.md#92-调用额度)。
+日期按运行当天计算。重新执行时，会先删除这段时间内的记录再重新写入，所以数据变旧或被访客改乱时，再执行一次即可。演示账号是 Pro 等级，用 6.10 的命令设置；脚本不修改等级。个人和全站额度见 [API 约定 §9.2](api.md#92-调用额度)。
 
 ### 6.9 本地测试账号
 
@@ -387,7 +387,6 @@ docker compose run --rm migrate /admin tier <username> pro     # 或 normal
 - 线上借用 `migrate` 服务运行，因为它用的是同一个 backend 镜像，并且已经有数据库的连接设置；`/admin` 替换了它原来的 `/migrate up` 命令，不会执行迁移。
 - `users` 的输出有用户 ID，在 Langfuse 里按用户查 trace 时用（6.13）。
 - 输出同样会写入 CloudWatch Logs（日志流 `mogumogu-migrate-run-…`），其中包含用户名。
-- 不要把演示账号设为 Pro：它的密码是公开的，任何人都能用它把全站当天的额度用完。
 
 ### 6.11 超时层级
 
