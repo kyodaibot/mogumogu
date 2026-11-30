@@ -36,8 +36,8 @@ export const session = {
     apply(await api.login(username, password))
   },
 
-  async register(username: string, password: string, campus: Campus | null) {
-    apply(await api.register(username, password, campus))
+  async register(username: string, password: string) {
+    apply(await api.register(username, password))
   },
 
   async logout() {

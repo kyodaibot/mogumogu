@@ -75,7 +75,11 @@ func (a *api) register(c *gin.Context) {
 		return
 	}
 	var v validator
-	campus := validateCampus(&v, in.Campus)
+	// New accounts start on Yoshida; the user changes it on the profile page.
+	campus := "yoshida"
+	if in.Campus != nil {
+		campus = validateCampus(&v, in.Campus)
+	}
 	username := ""
 	if in.Username == nil {
 		v.add("username", "required")

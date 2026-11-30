@@ -55,8 +55,8 @@
 | `secrets` | 用 gitleaks（与 pre-commit 同版本）扫描全部提交历史，输出中隐去发现的内容 |
 | `backend` | `go vet`、`go test`；带一个临时 PostgreSQL，集成测试会真正执行。CI 中缺少测试数据库时，集成测试会失败而不是跳过 |
 | `frontend` | `npm ci`、`npm run build`、`npm test`（UTC 和 Asia/Tokyo 各一次） |
-| `ai` | 安装固定版本的 uv，`uv sync --locked`（锁文件与 pyproject.toml 不一致时失败）、`pytest`。只用假模型，不需要 AWS 凭证 |
-| `docker` | 构建后端、前端和 AI 服务的镜像，不推送 |
+| `ai` | 安装固定版本的 uv，运行 AI 服务和 importer 的 `uv sync --locked`、pytest。只用假模型，不需要 AWS 凭证 |
+| `docker` | 构建后端、前端、AI 服务和 importer 的镜像，不推送 |
 
 CI 失败时 GitHub 默认仍允许合并。要强制「通过后才能合并」，在仓库的 Settings → Branches 中为 `dev` 和 `master` 添加保护规则，把这 5 个 job 设为必须通过的检查。
 
@@ -150,7 +150,7 @@ docker compose exec -T postgres sh -c 'dropdb -U "$POSTGRES_USER" "$1"' _ "$R"
 
 1. **状态桶**：`cd infra/bootstrap && AWS_PROFILE=Teiyou terraform init && AWS_PROFILE=Teiyou terraform apply`。它的状态文件留在本地，不提交。
 2. **密钥**：`AWS_PROFILE=Teiyou scripts/put-secrets.sh`。数据库密码也在其中，必须在第 3 步之前创建。另外按 6.12 创建 Tavily 的 API Key、按 6.13 创建 Langfuse 的两个 Key，否则 `deploy.sh` 读不到这些参数，部署会失败。
-3. **其余资源**：把 `infra/main/terraform.tfvars.example` 复制为 `terraform.tfvars`（已被 gitignore），填上收告警的邮箱，然后在 `infra/main` 里执行 `terraform init` 和 `terraform apply`。最后会输出公网 IP。
+3. **其余资源**：把 `infra/main/terraform.tfvars.example` 复制为 `terraform.tfvars`（已被 gitignore），填上收告警的邮箱，然后在 `infra/main` 里执行 `terraform init` 和 `terraform apply`。这一步也会创建 importer ECR 仓库。最后会输出公网 IP。
 4. **DNS**：在 name.com 添加 A 记录 `mogumogu` → 公网 IP。生效后 Caddy 才能申请到证书。
 5. **发布**：按 6.3 执行 `make push` 和 `make deploy`。
 6. **演示数据**：见 6.8。
@@ -198,6 +198,8 @@ AWS_PROFILE=Teiyou make deploy TAG=<之前的提交号>
 ```
 
 ECR 只保留最近 10 个镜像，更早的版本需要先切换到那个提交，再执行 `make push`。
+
+回滚前还需确认目标提交的四个镜像（backend、web、ai、importer）都存在于 ECR。旧部署脚本或缺少 importer 镜像的标签不能通过当前 `make deploy` 的镜像预检。部署配置取自当前工作树中的 `deploy/`，因此回滚旧代码时也要确认该配置与目标镜像兼容。
 
 **数据库只向前迁移。** 旧版本的 `migrate` 不认识比它新的迁移版本，会报错退出（golang-migrate 找不到当前版本的迁移文件）。这样部署会失败，而不会让旧代码去读写新的表结构。因此：
 - 回滚的目标版本不能早于最近一次迁移：目标提交必须已经包含线上数据库的最新迁移（`backend/migrations/` 中编号最大的文件）。例如 000009（记忆）上线后，只能回滚到包含 000009 的提交。
@@ -347,7 +349,7 @@ read -rs DEMO_PASSWORD && export DEMO_PASSWORD   # 密码不会显示，也不�
 node scripts/seed-demo.mjs                        # 默认作用于线上；SEED_URL=http://localhost:8000 可用于本地
 ```
 
-日期按运行当天计算。重新执行时，会先删除这段时间内的记录再重新写入，所以数据变旧或被访客改乱时，再执行一次即可。演示账号的密码是公开的，所以始终保持 Normal 等级（6.10）。个人和全站额度见 [API 约定 §9.2](api.md#92-调用额度)。
+日期按运行当天计算。重新执行时，会先删除这段时间内的记录再重新写入，所以数据变旧或被访客改乱时，再执行一次即可。演示账号是 Pro 等级，用 6.10 的命令设置；脚本不修改等级。个人和全站额度见 [API 约定 §9.2](api.md#92-调用额度)。
 
 ### 6.9 本地测试账号
 
@@ -385,7 +387,6 @@ docker compose run --rm migrate /admin tier <username> pro     # 或 normal
 - 线上借用 `migrate` 服务运行，因为它用的是同一个 backend 镜像，并且已经有数据库的连接设置；`/admin` 替换了它原来的 `/migrate up` 命令，不会执行迁移。
 - `users` 的输出有用户 ID，在 Langfuse 里按用户查 trace 时用（6.13）。
 - 输出同样会写入 CloudWatch Logs（日志流 `mogumogu-migrate-run-…`），其中包含用户名。
-- 不要把演示账号设为 Pro：它的密码是公开的，任何人都能用它把全站当天的额度用完。
 
 ### 6.11 超时层级
 
@@ -543,7 +544,7 @@ SELECT cafeteria_id, phase, attempts, next_retry_at, last_error FROM menu_import
 WHERE menu_date=(now() AT TIME ZONE 'Asia/Tokyo')::date AND next_retry_at IS NOT NULL;
 ```
 
-**线上调度：** 尚未部署。需要在服务器上安装 Digdag（或用等价的每分钟 cron）运行 `importer/`，并建好上面的角色。
+**线上调度：** importer 容器内置 Digdag，每分钟触发 `importer/menus.dig`；需先按上文创建数据库角色并配置 SSM 密码。是否已完成线上启用和次日快照、内存验收，需按上线记录确认。
 
 ## 7. 常见问题
 

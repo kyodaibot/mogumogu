@@ -20,7 +20,6 @@ export const en = {
   },
   campus: {
     label: 'Home campus',
-    choose: 'Choose your campus',
     yoshida: 'Yoshida',
     uji: 'Uji',
     katsura: 'Katsura',

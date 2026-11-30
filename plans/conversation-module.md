@@ -1,6 +1,6 @@
 # 计划：前端对话模块（refactor/conversation）
 
-状态：已确认（2026-11-03），进行中
+状态：已实现并合并到 `dev`（2026-11-03）
 
 ## 背景
 架构评审（2026-11-03）的候选 2（并入候选 6）：「对话」的规则分散在 `AssistantChat.vue`、`lib/assistant.ts` 和 `lib/chatStore.ts`；提案卡片和记忆撤销直接修改 props，靠 deep watch 保存；失败、重试、刷新后恢复的路径没有测试。历史字段的 `validation_failed` 被显示成「太长了」且不能重试。
