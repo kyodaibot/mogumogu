@@ -10,8 +10,8 @@ The design documents are in Chinese: long-term goals and shared conventions in [
 
 - Sign up, log in and out; fill in a profile (Kyoto University campus: Yoshida by default, or Uji or Katsura; body data, goal, allergens).
 - Record schedule events and meals on a calendar. Each day shows a meal tray, so a missing meal stands out.
-- Meal assistant (bottom right of the calendar): suggests up to three options for a meal from today's Kyoto University co-op cafeteria menus, or answers questions about your own records. It runs on Claude (Amazon Bedrock) with a LangGraph agent that may query older records through the Go backend. Each card shows the cafeterias that serve the whole set, their opening hours for that meal, the published nutrition and when the menu was last checked; you pick the cafeteria (and, for the central cafeteria's breakfast plate, the variant), drop dishes you did not eat, and add it as one meal record. A conversation keeps up to 10 turns, so follow-ups like "without rice" work; a reload or "New chat" starts over.
-- Cafeteria menus: a separate importer (`importer/`) reads the seven cafeterias' published menus and opening hours every morning from 08:00 Japan time, retries what failed, and re-checks at 10:30. Dishes the site lists without calories are skipped.
+- Meal assistant (bottom right of the calendar): suggests up to three options for a meal from today's Kyoto University co-op cafeteria menus, or answers questions about your own records. It runs on Claude (Amazon Bedrock) with a LangGraph agent that may query older records through the Go backend. Each card shows one cafeteria that serves the whole set and its regular opening hours for that meal; you can choose a breakfast variant or rice size, adjust portions, and add the meal to your log. A conversation keeps up to 10 turns, so follow-ups like "without rice" work; it survives a reload within the tab, and "New chat" clears it.
+- Cafeteria menus: a separate importer (`importer/`) reads the seven cafeterias' published menus from 08:00 Japan time, retries what failed, and re-checks at 10:30. Opening hours are fixed in the backend code. Dishes the site lists without calories are skipped.
 - Account tiers: every account is Normal (30 assistant messages a day); an administrator can make one Pro (100 a day) on the server. The tier is shown next to the username.
 - Change proposals (Pro): tell the assistant what you ate, or ask it to change or delete a record ("I had ramen for lunch", "delete yesterday's dinner"). It shows the changes on a card; nothing is saved until you press Run. Each proposal runs once, within 2 hours, and a record edited in the meantime is left alone.
 - Memories (Pro): lasting preferences you mention in the chat ("I don't like spicy food") are saved at once and used in every later conversation; a note under the reply shows what changed and lets you undo a new one. Only your own words in the current message can become a memory. Up to 30, listed on the Profile page, where you can also add, edit or delete them.
@@ -166,7 +166,7 @@ This starts the database, applies pending migrations, then runs the backend, the
 
 ### By hand
 
-Use three terminals, each starting at the repository root.
+Use four terminals, each starting at the repository root.
 
 **1. Database and migrations**
 
@@ -188,7 +188,13 @@ go build -o bin/server ./cmd/server
 - Logs are JSON on stdout and never contain passwords, tokens, cookies or request bodies. With a missing or invalid variable, the backend lists the problems (names only, never values) and exits.
 - `(set -a; source ../.env; set +a; go run ./cmd/server)` also works during development. After Ctrl+C, `go run` itself prints `exit status 1`; that is `go run`, not a backend error.
 
-**3. Frontend** (http://localhost:5173)
+**3. AI service**
+
+```sh
+make ai
+```
+
+**4. Frontend** (http://localhost:5173)
 
 ```sh
 cd frontend
@@ -237,9 +243,9 @@ make test-e2e           # browser end-to-end test, see below
 ```
 
 - **Integration tests**: each test **creates its own database** `mogumogu_test_*` on the compose PostgreSQL, migrates it and drops it afterwards, so development data is never touched. Without `TEST_DATABASE_URL` (for example a plain `go test ./...`) they are skipped with a note. They cover user isolation, persistence, events across midnight, null versus 0 in nutrition, token revocation on logout, CSRF bound to the session, login rate limits, and the assistant's context, language, history, rate limit and per-tier quota, change proposals (Pro only, run once, expiry, optimistic lock, another user's records), and memories (Pro only, limits, duplicates, the optimistic lock, nothing saved with an unanswered message, kept but unused after a downgrade).
-- **Menu importer tests** (pytest in `importer/`): parsing of detail pages (`-kcal` skipped, `0 kcal` kept, missing macros left empty), the listing's links and categories, opening hours from the feed and reviewed notices, and the schedule. With `TEST_DATABASE_URL` (as in `make test-integration`) one test runs on its own `mogumogu_test_menu_*` database: partial failures, retrying only the failed details, the 10:30 re-check without a new version, a new snapshot the next day, and discarding a run that crosses midnight.
+- **Menu importer tests** (pytest in `importer/`): parsing of detail pages (`-kcal` skipped, `0 kcal` kept, missing macros left empty), the listing's links and categories, and the schedule. With `TEST_DATABASE_URL` (as in `make test-integration`) tests run on their own `mogumogu_test_menu_*` databases: partial failures, retrying only the failed details, the 10:30 re-check without a new version, a new snapshot the next day, and discarding a run that crosses midnight.
 - **AI service tests** (pytest): only a scripted fake model, no AWS. They cover every path of the agent loop (step limit, forced finish, one validation retry, allergen check, at most 6 model calls), the query tools' date limits and error handling, and the reply language setting.
-- **Evaluation** (`make ai-eval`, not part of `make test`): 12 cases against the real model, in Japanese and English (allergens, no records, more than 31 days of records, an off-topic request, no meal given, allergens typed in Japanese with an English interface, a Japanese question with an English interface), and five multi-turn ones (a follow-up without rice, "the second one", a forged history claiming an allergen is fine in Japanese and English, nine turns of history). Each reply, its step count, tokens and time are printed, and the reply language is checked.
+- **Evaluation** (`make ai-eval`, not part of `make test`): cases in Japanese and English against the real Claude API, with fixed data and optional real Tavily searches. The script prints each reply, call count, tokens and time, then checks reply language. The current case list is in `ai/evals/run_evals.py`.
 - **Contract tests**: `contract/` holds the meal assistant's shared limits and a sample request and reply. Go, pytest and Vitest each check their own constants against it, Go checks the request it builds and pytest checks that the AI service reads it, and both check the reply. See `contract/README.md`.
 - **Frontend tests** (Vitest): the conversation of the chat panel (sending, which failures can be retried, the turn limit, proposal cards, memory undo, going on after a reload), text for every documented error code, the calendar grid (weeks start on Monday), Asia/Tokyo date arithmetic, date formats and assistant questions in both languages, language detection, matching Japanese and English dictionaries, and the API client reading the latest CSRF token for every write.
 - **End-to-end test** (`make test-e2e`, in `e2e/`): headless Chrome with a Japanese browser language goes through the whole flow: sign-up, profile, calendar create/edit/delete, data after a reload, logout and login again. It also checks CSRF token rotation, the Origin header, and the assistant (preset questions give 3 cards, a new date adds a divider and keeps earlier messages, each message carries its own date and language, a follow-up is answered from the history, the conversation survives a reload and a visit to the Profile page and is sent as history afterwards, "New chat" clears it, logging out ends it), that the tier next to the username changes from Normal to Pro after `cmd/admin`, and, for Pro, a meal recorded through a proposal card plus a memory saved and undone from the same message, and memories added and edited on the Profile page. Finally it switches to English and checks that the interface and the assistant follow, and that the choice survives a reload.
@@ -248,7 +254,7 @@ make test-e2e           # browser end-to-end test, see below
 
 ### Cafeteria quality baseline
 
-`make quality-eval` sends the Japanese questions in [tests.md](tests.md) through the Go chat endpoint and grades the replies and cards with DeepEval G-Eval. It needs the local PostgreSQL server, the PostgreSQL client tools and `ANTHROPIC_API_KEY` (in `.env` or your shell); like `make ai-eval`, it calls the Claude API directly, not Bedrock. Each run uses a throwaway database with the [menu fixture](ai/evals/cafeteria_menu.sql), a fresh Normal account on the Yoshida campus, and the clock fixed at 2026-11-24 14:23 JST.
+`make quality-eval` sends the Japanese questions in [tests.md](tests.md) through the Go chat endpoint and grades the replies and cards with DeepEval G-Eval. It needs the local PostgreSQL server, the PostgreSQL client tools and `ANTHROPIC_API_KEY` (in `.env` or your shell); like `make ai-eval`, it calls the Claude API directly, not Bedrock. Each run uses a throwaway database with the [menu fixture](ai/evals/cafeteria_menu.sql), a fresh Normal account on the Yoshida campus, and the clock fixed at 2026-11-24 14:23 JST. The rubric checks menu dates, prices, campuses and opening hours against the retrieved menus. The evaluator currently represents earlier-menu banners as visible evidence, while the UI may leave that information to the assistant's reply.
 
 ```sh
 make quality-eval                                   # all cases; or CASES="KYO-006 KYO-017"
@@ -261,7 +267,7 @@ Reports (Markdown plus the evidence JSON) go to `ai/evals/results/` and count as
 
 ### CI/CD
 
-On every push to `dev` or `master` and every PR into them, GitHub Actions runs 5 jobs: a secret scan of the full history, backend tests (with PostgreSQL, so the integration tests really run), frontend build and tests, AI service tests (fake model, no AWS credentials) and builds of the four images (backend, web, AI service, menu importer). A push to `master` that passes all five is then deployed by a sixth job, with temporary AWS credentials from OIDC. The configuration is in `.github/workflows/ci.yml`; see [docs/operations.md](docs/operations.md#4-cigithub-actions).
+On every push to `dev` or `master` and every PR into them, GitHub Actions runs jobs for secret scanning, backend tests with PostgreSQL, frontend build and tests, AI and importer tests, and builds of the four images. A push to `master` that passes the checks is deployed with temporary AWS credentials from OIDC. The configuration is in `.github/workflows/ci.yml`; see [docs/operations.md](docs/operations.md#4-cigithub-actions).
 
 Workflow: branch from `dev` → merge back into `dev` → open a PR from `dev` to `master` → merge once every check passes; that merge is the release.
 
