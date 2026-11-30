@@ -173,9 +173,12 @@ func TestIntegrationAuthFlow(t *testing.T) {
 		HasProfile bool     `json:"has_profile"`
 		CSRFToken  string   `json:"csrf_token"`
 	}
-	b.expect(422, "POST", "/api/auth/register", map[string]string{"username": "Taro_01", "password": "correct horse battery"})
-	b.expect(201, "POST", "/api/auth/register", map[string]string{"username": "Taro_01", "password": "correct horse battery", "campus": "uji"}).json(t, &reg)
-	if reg.User.Campus != "uji" || reg.User.Username != "taro_01" || reg.HasProfile || !strings.HasPrefix(reg.CSRFToken, "v1.s.") || reg.CSRFToken == anonToken {
+	if r := b.do("POST", "/api/auth/register", map[string]string{"username": "Taro_01", "password": "correct horse battery", "campus": "osaka"}); r.status != 422 || r.errCode(t) != "validation_failed" {
+		t.Fatalf("register with invalid campus: %d %s", r.status, r.body)
+	}
+	// Without a campus the account starts on Yoshida.
+	b.expect(201, "POST", "/api/auth/register", map[string]string{"username": "Taro_01", "password": "correct horse battery"}).json(t, &reg)
+	if reg.User.Campus != "yoshida" || reg.User.Username != "taro_01" || reg.HasProfile || !strings.HasPrefix(reg.CSRFToken, "v1.s.") || reg.CSRFToken == anonToken {
 		t.Fatalf("register response: %+v", reg)
 	}
 	if b.csrfCookie() != reg.CSRFToken {
@@ -205,8 +208,14 @@ func TestIntegrationAuthFlow(t *testing.T) {
 	// Duplicate username, case-insensitively.
 	other := newBrowser(t, srv)
 	other.expect(200, "GET", "/api/auth/csrf", nil)
-	if r := other.do("POST", "/api/auth/register", map[string]string{"username": "TARO_01", "password": "another password", "campus": "uji"}); r.status != 409 || r.errCode(t) != "username_taken" {
+	if r := other.do("POST", "/api/auth/register", map[string]string{"username": "TARO_01", "password": "another password"}); r.status != 409 || r.errCode(t) != "username_taken" {
 		t.Fatalf("duplicate register: %d %s", r.status, r.body)
+	}
+	// A client may still pick the campus at registration.
+	var picked meJSON
+	other.expect(201, "POST", "/api/auth/register", map[string]string{"username": "hanako_01", "password": "another password", "campus": "katsura"}).json(t, &picked)
+	if picked.User.Campus != "katsura" {
+		t.Fatalf("register with campus: %+v", picked.User)
 	}
 
 	// Logout revokes the token: a copy of the old cookie stops working.

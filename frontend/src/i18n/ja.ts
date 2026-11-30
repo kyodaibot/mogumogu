@@ -20,7 +20,6 @@ export const ja: Messages = {
   },
   campus: {
     label: '所属キャンパス',
-    choose: 'キャンパスを選択',
     yoshida: '吉田',
     uji: '宇治',
     katsura: '桂',

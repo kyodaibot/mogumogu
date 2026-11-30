@@ -8,7 +8,7 @@ The design documents are in Chinese: long-term goals and shared conventions in [
 
 ## What it does
 
-- Sign up (choosing your Kyoto University campus: Yoshida, Uji or Katsura), log in and out; fill in a profile (body data, goal, allergens).
+- Sign up, log in and out; fill in a profile (Kyoto University campus: Yoshida by default, or Uji or Katsura; body data, goal, allergens).
 - Record schedule events and meals on a calendar. Each day shows a meal tray, so a missing meal stands out.
 - Meal assistant (bottom right of the calendar): suggests up to three options for a meal from today's Kyoto University co-op cafeteria menus, or answers questions about your own records. It runs on Claude (Amazon Bedrock) with a LangGraph agent that may query older records through the Go backend. Each card shows the cafeterias that serve the whole set, their opening hours for that meal, the published nutrition and when the menu was last checked; you pick the cafeteria (and, for the central cafeteria's breakfast plate, the variant), drop dishes you did not eat, and add it as one meal record. A conversation keeps up to 10 turns, so follow-ups like "without rice" work; a reload or "New chat" starts over.
 - Cafeteria menus: a separate importer (`importer/`) reads the seven cafeterias' published menus and opening hours every morning from 08:00 Japan time, retries what failed, and re-checks at 10:30. Dishes the site lists without calories are skipped.

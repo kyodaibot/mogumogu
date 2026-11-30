@@ -172,7 +172,7 @@ async function main() {
 
   await waitFor(`!!document.cookie.match(/mogumogu_csrf=v1\\.a\\./)`, 'anonymous csrf cookie')
   const anonCsrf = await getCookie('mogumogu_csrf')
-  await fill('select[name=campus]', 'yoshida')
+  check('register form has no campus field', await evaluate(`!document.querySelector('form select[name=campus]')`))
   await fill('input[name=password]', 'correct horse battery')
   await click('form button[type=submit]')
   await waitFor(`location.pathname === '/profile'`, 'redirect to /profile after register')
@@ -183,6 +183,8 @@ async function main() {
     `${anonCsrf?.slice(0, 5)} -> ${sessionCsrf?.slice(0, 5)}`)
   check('welcome banner on first profile', (await bodyText()).includes('ようこそ'))
 
+  await waitFor(`!!document.querySelector('select[name=campus]')`, 'profile campus select')
+  check('new account starts on Yoshida', await evaluate("document.querySelector('[name=campus]').value") === 'yoshida')
   // The campus is saved on its own, before any profile exists.
   const campusNow = `fetch('/api/auth/me').then(r => r.json()).then(r => r.user.campus)`
   await fill('select[name=campus]', 'uji')

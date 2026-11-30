@@ -232,13 +232,13 @@ signature = base64url( HMAC-SHA256( CSRF_SECRET,
 请求：
 
 ```json
-{ "username": "taro_01", "password": "correct horse battery", "campus": "yoshida" }
+{ "username": "taro_01", "password": "correct horse battery" }
 ```
 
 | 字段 | 规则 |
 |---|---|
 | `username` | 必填；3–32 个字符；只允许 `a-z`、`0-9`、`_`；大写字母会被转成小写后保存和比较（即不区分大小写） |
-| `campus` | 必填；`yoshida`、`uji` 或 `katsura` |
+| `campus` | 可选，省略时为 `yoshida`；传值时只能是 `yoshida`、`uji` 或 `katsura`。前端注册页不传，用户在个人资料页用 4.6 修改 |
 | `password` | 必填；8–128 个字符；不去除首尾空白 |
 
 - 成功：`201`，设置 `mogumogu_session` Cookie（注册即登录），并按 2.4 重新签发绑定新会话的 CSRF 令牌（覆盖 `mogumogu_csrf` Cookie）。响应体为 `GET /api/auth/me` 的内容，外加 `csrf_token` 字段：

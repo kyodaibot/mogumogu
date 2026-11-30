@@ -250,7 +250,7 @@ const req = client.request
 
 export const api = {
   me: (opts?: RequestOptions) => req<Me>('GET', '/api/auth/me', undefined, opts),
-  register: (username: string, password: string, campus: Campus | null) => req<Me>('POST', '/api/auth/register', { username, password, campus }),
+  register: (username: string, password: string) => req<Me>('POST', '/api/auth/register', { username, password }),
   login: (username: string, password: string) => req<Me>('POST', '/api/auth/login', { username, password }),
   logout: () => req<void>('POST', '/api/auth/logout'),
 
