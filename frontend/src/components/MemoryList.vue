@@ -5,6 +5,7 @@ import { session } from '../session'
 import { errorMessage } from '../lib/messages'
 import { MAX_MEMORIES, MAX_MEMORY_CHARS as MAX_CHARS, deleteMemoryIdempotent, memoryErrorText } from '../lib/memories'
 import { t } from '../i18n'
+import IconButton from './IconButton.vue'
 
 // The memories on the Profile page (plans/archive/memories.md): what the meal
 // assistant keeps in mind. Pro users add and edit them; every user can see
@@ -103,16 +104,14 @@ onMounted(load)
           <template v-else>
             <span class="content">{{ item.content }}</span>
             <span class="actions">
-              <button
+              <IconButton
                 v-if="pro"
-                type="button"
-                class="link"
+                icon="edit"
+                :label="t.common.edit"
                 :disabled="busy"
                 @click="editing = { id: item.id, text: item.content }"
-              >
-                {{ t.common.edit }}
-              </button>
-              <button type="button" class="link danger" :disabled="busy" @click="remove(item)">{{ t.common.delete }}</button>
+              />
+              <IconButton icon="delete" :label="t.common.delete" :disabled="busy" @click="remove(item)" />
             </span>
           </template>
         </li>
@@ -197,7 +196,7 @@ h2 {
 
 .actions {
   display: flex;
-  gap: 0.75rem;
+  gap: 0.25rem;
 }
 
 .row {

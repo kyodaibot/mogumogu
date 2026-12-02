@@ -342,7 +342,7 @@ async function main() {
   check('blank calories shown as not entered, zero protein as 0', nutrients.includes('エネルギー 未入力') && nutrients.includes('たんぱく質 0 g'), nutrients.replace(/\n/g, ' | '))
 
   // Edit the meal.
-  await evaluate(`[...document.querySelectorAll('.meal-group button.link')].find(b => b.innerText==='編集').click()`)
+  await evaluate(`document.querySelector('.meal-group button[aria-label="編集"]').click()`)
   await waitFor(`!!document.querySelector('select')`, 'meal edit form')
   check('edit form keeps blank nutrition blank', (await evaluate(`document.querySelectorAll('.nutrients input')[0].value`)) === '')
   await fill('.form input[maxlength="200"]', 'E2E サラダチキン（大盛り）')
@@ -418,7 +418,7 @@ async function main() {
   await fill('#memories .add input', '魚が好き')
   await click('#memories .add button')
   await waitFor(`document.querySelector('#memories .list')?.innerText.includes('魚が好き')`, 'memory added')
-  await clickText('#memories button', '編集')
+  await click('#memories button[aria-label="編集"]')
   await fill('#memories .list input', '白身魚が好き')
   await clickText('#memories button', '保存')
   await waitFor(`document.querySelector('#memories .list')?.innerText.includes('白身魚が好き') && !document.querySelector('#memories .list input')`, 'memory edited')
@@ -479,7 +479,7 @@ async function main() {
   await send('Page.reload')
   await waitFor(`!window.__beforeReload && !!document.querySelector('.day.today')`, 'calendar after reload')
   check('the language choice is kept after a reload, over the browser language',
-    (await evaluate('document.documentElement.lang')) === 'en' && (await bodyText()).includes('Calendar'))
+    (await evaluate('document.documentElement.lang')) === 'en' && (await evaluate("document.querySelector('nav a').textContent")) === 'Calendar')
 }
 
 try {

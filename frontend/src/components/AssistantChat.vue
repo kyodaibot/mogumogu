@@ -32,6 +32,27 @@ const { busy, full } = chat
 const draft = ref('')
 
 const fab = ref<HTMLButtonElement>()
+
+// A hint beside the button saying what it is for. Closing it or opening the
+// chat hides it for this tab (sessionStorage); the next visit shows it again.
+// Storage can be missing or throw; the hint then only stays hidden on this page.
+const HINT_KEY = 'mogumogu.assistantHintSeen'
+function hintSeen(): boolean {
+  try {
+    return sessionStorage.getItem(HINT_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const showHint = ref(!hintSeen())
+function dismissHint() {
+  showHint.value = false
+  try {
+    sessionStorage.setItem(HINT_KEY, '1')
+  } catch {
+    // Not remembered; hidden for this page.
+  }
+}
 const input = ref<HTMLTextAreaElement>()
 const scroller = ref<HTMLElement>()
 
@@ -73,6 +94,7 @@ async function scrollToEnd() {
 }
 
 async function openPanel() {
+  dismissHint()
   open.value = true
   await scrollToEnd()
   input.value?.focus()
@@ -142,11 +164,16 @@ watch(
     class="fab"
     aria-haspopup="dialog"
     :aria-expanded="open"
+    :title="t.assistant.name"
     @click="openPanel"
   >
     <MealTray :filled="['breakfast', 'lunch', 'dinner', 'snack']" size="md" />
-    {{ t.assistant.name }}
+    {{ t.assistant.fab }}
   </button>
+  <div v-if="showHint && !open" class="fab-hint" role="note">
+    <button type="button" class="hint-text" @click="openPanel">{{ t.assistant.hint }}</button>
+    <button type="button" class="hint-close" :aria-label="t.assistant.hintClose" @click="dismissHint">×</button>
+  </div>
 
   <section
     v-if="open"
@@ -313,6 +340,58 @@ watch(
 .fab:hover:not(:disabled) {
   background: var(--primary);
   filter: brightness(1.08);
+}
+
+/* A speech bubble above the button, its tail pointing down at it. */
+.fab-hint {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 5.75rem;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 6px 20px rgb(31 42 38 / 0.16);
+  animation: panel-open 0.18s ease-out;
+}
+
+.fab-hint::after {
+  content: '';
+  position: absolute;
+  right: 1.375rem;
+  bottom: -0.4rem;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-right: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line-strong);
+  background: var(--paper);
+  transform: rotate(45deg);
+}
+
+.hint-text {
+  flex: 1;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hint-close {
+  padding: 0 0.25rem;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  font-size: 1.125rem;
+  line-height: 1;
 }
 
 /* The tray mark, filled: the assistant looks at all four meals. */
@@ -696,6 +775,11 @@ watch(
   .fab {
     right: 1rem;
     bottom: 1rem;
+  }
+
+  .fab-hint {
+    right: 1rem;
+    bottom: 5.25rem;
   }
 
   .panel {

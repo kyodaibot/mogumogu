@@ -51,6 +51,7 @@ export const en = {
     loggingOut: 'Logging out…',
     tiers: { normal: 'Normal', pro: 'Pro' },
     tierTitle: 'Account tier',
+    accountMenu: (username: string) => `Account menu (${username})`,
   },
   meals: {
     breakfast: 'Breakfast',
@@ -162,6 +163,11 @@ export const en = {
   },
   assistant: {
     name: 'Meal assistant',
+    /** The label on the chat button. */
+    fab: 'MoguBot',
+    /** A hint beside the chat button saying what it is for. */
+    hint: 'You can ask me for meal suggestions.',
+    hintClose: 'Close the hint',
     close: 'Close the meal assistant',
     /** Around the target date in the panel header: before + date + after. */
     aboutBefore: 'About ',
