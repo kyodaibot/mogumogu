@@ -51,6 +51,7 @@ export const ja: Messages = {
     loggingOut: 'ログアウト中…',
     tiers: { normal: 'Normal', pro: 'Pro' },
     tierTitle: 'アカウントの等級',
+    accountMenu: (username: string) => `アカウントメニュー（${username}）`,
   },
   meals: {
     breakfast: '朝食',
@@ -158,6 +159,9 @@ export const ja: Messages = {
   },
   assistant: {
     name: '食事アシスタント',
+    fab: 'Moguボット',
+    hint: '食事のおすすめはここから聞けます。',
+    hintClose: 'ヒントを閉じる',
     close: '食事アシスタントを閉じる',
     aboutBefore: '',
     aboutAfter: ' について',

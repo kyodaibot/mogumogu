@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { api, type MealRecord, type MealType, type ScheduleEvent } from '../api'
 import AssistantChat from '../components/AssistantChat.vue'
 import EventForm from '../components/EventForm.vue'
+import IconButton from '../components/IconButton.vue'
 import MealForm from '../components/MealForm.vue'
 import MealTray from '../components/MealTray.vue'
 import MonthPicker from '../components/MonthPicker.vue'
@@ -222,8 +223,8 @@ async function remove(kind: 'event' | 'meal', id: number, label: string) {
             <div v-if="e.notes" class="notes">{{ e.notes }}</div>
           </div>
           <div class="item-actions">
-            <button type="button" class="link" @click="editing = { kind: 'event', item: e }">{{ t.common.edit }}</button>
-            <button type="button" class="link danger" @click="remove('event', e.id, e.title)">{{ t.common.delete }}</button>
+            <IconButton icon="edit" :label="t.common.edit" @click="editing = { kind: 'event', item: e }" />
+            <IconButton icon="delete" :label="t.common.delete" @click="remove('event', e.id, e.title)" />
           </div>
         </li>
       </ul>
@@ -254,8 +255,8 @@ async function remove(kind: 'event' | 'meal', id: number, label: string) {
               </div>
             </div>
             <div class="item-actions">
-              <button type="button" class="link" @click="editing = { kind: 'meal', item: m }">{{ t.common.edit }}</button>
-              <button type="button" class="link danger" @click="remove('meal', m.id, m.content)">{{ t.common.delete }}</button>
+              <IconButton icon="edit" :label="t.common.edit" @click="editing = { kind: 'meal', item: m }" />
+              <IconButton icon="delete" :label="t.common.delete" @click="remove('meal', m.id, m.content)" />
             </div>
           </li>
         </ul>
